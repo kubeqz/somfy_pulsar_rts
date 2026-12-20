@@ -4,6 +4,24 @@
 #include "drivers/somfy/somfy.h"
 #include "drivers/wdt/wdt.h"
 
+volatile unsigned countdown = 0;
+
+void initRelay()
+{
+    P2DIR |= BIT5;
+    P2OUT &= ~BIT5;
+}
+
+void relayOn()
+{
+    P2OUT |= BIT5;
+}
+
+void relayOff()
+{
+    P2OUT &= ~BIT5;
+}
+
 class SomfyRtsListenerImpl : public SomfyRtsListener
 {
 public:
@@ -12,14 +30,6 @@ public:
     {
         initRelay();
         m_somfy.setListener(*this);
-    }
-
-    void delayMs(unsigned ms)
-    {
-        while (--ms) {
-            // assuming 8MHz clock
-            __delay_cycles(80);
-        }
     }
 
     void onReceiveFinished() final
@@ -32,11 +42,9 @@ public:
         Message msg = m_somfy.getMessage();
         // try matching anyway, it looks like there is a difference between 'super short' button press and normal button press
         if ((msg.frame.remoteId0 == 0x9c) && (msg.frame.remoteId1 == 0x32) && (msg.frame.buttonId == 0xE0)) {
-          toggleRelay();
+          relayOn();
+          countdown = 0xF000;
         }
-
-        // skip any edges that might show up right after
-        delayMs(500);
 
         m_somfy.clear();
 
@@ -47,28 +55,12 @@ public:
     {
         // we're in interrupt context here
 
-        // skip any edges that might show up right after
-        delayMs(500);
-
         m_somfy.clear();
 
         // will go back to LPM in main loop
     }
 
 private:
-    void initRelay()
-    {
-        P1DIR |= BIT3;
-        P1OUT &= ~BIT3;
-    }
-
-    void toggleRelay()
-    {
-        P1OUT |= BIT3;
-        delayMs(100);
-        P1OUT &= ~BIT3;
-    }
-
     SomfyRtsReceiver& m_somfy;
 };
 
@@ -77,20 +69,28 @@ SomfyRtsListenerImpl somfyListener(somfy);
 
 int main()
 {
-    Wdt().disable();
+    Wdt().enable(Wdt::WdtTimeoutSlow);
 
     // set P3 for power saving
     P3DIR = 0xFF;
     P3OUT = 0;
 
     initFastClock();
+    countdown = 0;
 
     SomfyRtsReceiver somfy;
     somfy.init();
     somfy.enableReceive();
 
     while(1) {
-        // LMP1 as we want SMCLK running
-        LPM1;
+        if (countdown) {
+          countdown--;
+
+          if (countdown == 0) {
+              relayOff();
+          }
+        }
+
+        WDTCTL = WDTPW | WDTCNTCL;
     }
 }

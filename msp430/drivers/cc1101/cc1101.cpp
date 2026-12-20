@@ -6,7 +6,7 @@ uint8_t frend0;
 uint8_t chan = 0;
 int pa = 12;
 uint8_t lastPa;
-float mhz = 433.92;
+float mhz = 433.42;
 bool ccMode = false;
 uint8_t m4RxBw = 0;
 uint8_t m4DaRa;
@@ -63,6 +63,9 @@ void CC1101::init()
 void CC1101::regConfigSettings()
 {
     spiDriver.spiWriteReg(CC1101_FSCTRL1, 0x06);
+
+    volatile unsigned partnum = spiDriver.spiReadStatus(CC1101_PARTNUM);
+    volatile unsigned version = spiDriver.spiReadStatus(CC1101_VERSION); // commonly 0x14
 
     setCcMode(ccMode);
     setMhz(mhz);
