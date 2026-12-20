@@ -8,7 +8,7 @@ int pa = 12;
 uint8_t lastPa;
 float mhz = 433.42;
 bool ccMode = false;
-uint8_t m4RxBw = 0;
+uint8_t m4RxBw = 0x80; // 203.125 kHz RX bandwidth at 26 MHz
 uint8_t m4DaRa;
 uint8_t m2DcOff;
 uint8_t m2ModFm;
@@ -161,22 +161,23 @@ void CC1101::setMhz(float mhzVal)
     uint8_t freq0 = 0;
 
     mhz = mhzVal;
+    float remainingFrequency = mhzVal;
 
     for (bool i = false; i == false;)
     {
-        if (mhz >= 26)
+        if (remainingFrequency >= 26)
         {
-            mhz -= 26;
+            remainingFrequency -= 26;
             freq2 += 1;
         }
-        else if (mhz >= 0.1015625f)
+        else if (remainingFrequency >= 0.1015625f)
         {
-            mhz -= 0.1015625f;
+            remainingFrequency -= 0.1015625f;
             freq1 += 1;
         }
-        else if (mhz >= 0.00039675f)
+        else if (remainingFrequency >= 0.00039675f)
         {
-            mhz -= 0.00039675f;
+            remainingFrequency -= 0.00039675f;
             freq0 += 1;
         }
         else
